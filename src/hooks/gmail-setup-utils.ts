@@ -191,6 +191,30 @@ export async function ensureDependency(bin: string, brewArgs: string[]) {
   }
 }
 
+/**
+ * Check multiple dependencies in parallel and aggregate all failures.
+ * @param dependencies Array of {bin, brewArgs} pairs to check
+ * @throws Error with all dependency failures aggregated
+ */
+export async function ensureDependencies(
+  dependencies: Array<{ bin: string; brewArgs: string[] }>,
+): Promise<void> {
+  const checks = dependencies.map(({ bin, brewArgs }) => ensureDependency(bin, brewArgs));
+  const results = await Promise.allSettled(checks);
+  const errors = results
+    .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+    .map((result) => {
+      if (result.reason instanceof Error && result.reason.message.trim()) {
+        return result.reason.message;
+      }
+      return String(result.reason);
+    });
+
+  if (errors.length > 0) {
+    throw new Error(`Dependency checks failed:\n- ${errors.join("\n- ")}`);
+  }
+}
+
 export async function ensureGcloudAuth() {
   const res = await runGcloudCommand(
     ["auth", "list", "--filter", "status:ACTIVE", "--format", "value(account)"],

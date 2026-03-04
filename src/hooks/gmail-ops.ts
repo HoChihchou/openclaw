@@ -13,6 +13,7 @@ import { runCommandWithTimeout } from "../process/exec.js";
 import { defaultRuntime } from "../runtime.js";
 import { displayPath } from "../utils.js";
 import {
+  ensureDependencies,
   ensureDependency,
   ensureGcloudAuth,
   ensureSubscription,
@@ -76,11 +77,15 @@ export type GmailRunOptions = GmailCommonOptions & {
 const DEFAULT_GMAIL_TOPIC_IAM_MEMBER = "serviceAccount:gmail-api-push@system.gserviceaccount.com";
 
 export async function runGmailSetup(opts: GmailSetupOptions) {
-  await ensureDependency("gcloud", ["--cask", "gcloud-cli"]);
-  await ensureDependency("gog", ["gogcli"]);
+  const dependencies = [
+    { bin: "gcloud", brewArgs: ["--cask", "gcloud-cli"] },
+    { bin: "gog", brewArgs: ["gogcli"] },
+  ];
   if (opts.tailscale !== "off" && !opts.pushEndpoint) {
-    await ensureDependency("tailscale", ["tailscale"]);
+    dependencies.push({ bin: "tailscale", brewArgs: ["tailscale"] });
   }
+
+  await ensureDependencies(dependencies);
 
   await ensureGcloudAuth();
 
